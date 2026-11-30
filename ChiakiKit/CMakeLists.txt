@@ -152,6 +152,7 @@ target_compile_options(chiaki PRIVATE -Wall -Wno-unused-function -Wno-unused-var
 target_link_libraries(chiaki PUBLIC mbedtls mbedx509 mbedcrypto opus nanopb jerasure)
 
 if(IPLAY5_PSN_TRANSPORT)
+	target_compile_definitions(chiaki PRIVATE IPLAY5_PSN_TRANSPORT=1)
 	target_include_directories(chiaki PRIVATE
 		"${JSONC_PREFIX_INCLUDE_DIR}" "${json-c_BINARY_DIR}"
 		"${MINIUPNPC_PREFIX_INCLUDE_DIR}")

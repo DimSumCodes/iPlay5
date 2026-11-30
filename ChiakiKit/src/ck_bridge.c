@@ -15,6 +15,9 @@
 #include <chiaki/regist.h>
 #include <chiaki/session.h>
 #include <chiaki/thread.h>
+#ifdef IPLAY5_PSN_TRANSPORT
+#include <curl/curl.h>
+#endif
 
 #include <arpa/inet.h>
 #include <errno.h>
@@ -48,6 +51,8 @@ static void copy_str(char *dst, size_t dst_size, const char *src)
 static CKLogCallback g_log_cb = NULL;
 static void *g_log_user = NULL;
 static ChiakiLog g_log;
+// Upstream PSN logs may contain device identifiers, response bodies and session metadata.
+static ChiakiLog psn_log;
 
 static void global_log_cb(ChiakiLogLevel level, const char *msg, void *user)
 {
@@ -58,6 +63,10 @@ static void global_log_cb(ChiakiLogLevel level, const char *msg, void *user)
 
 int ck_lib_init(void)
 {
+#ifdef IPLAY5_PSN_TRANSPORT
+	if(curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK)
+		return CHIAKI_ERR_UNKNOWN;
+#endif
 	chiaki_log_init(&g_log, CHIAKI_LOG_ALL & ~CHIAKI_LOG_VERBOSE, global_log_cb, NULL);
 	return (int)chiaki_lib_init();
 }
@@ -617,7 +626,91 @@ static void haptics_cb(uint8_t *buf, size_t buf_size, void *user)
 }
 
 
-CKSession *ck_session_create(const CKSessionConfig *config, const CKSessionCallbacks *callbacks)
+struct CKPSNConnection
+{
+	ChiakiHolepunchSession session;
+};
+
+bool ck_psn_available(void)
+{
+#ifdef IPLAY5_PSN_TRANSPORT
+	return true;
+#else
+	return false;
+#endif
+}
+
+int ck_psn_list_devices(const char *access_token, CKPSNDevice **devices, size_t *count)
+{
+	*devices = NULL;
+	*count = 0;
+	ChiakiHolepunchDeviceInfo *list = NULL;
+	size_t list_count = 0;
+	ChiakiErrorCode err = chiaki_holepunch_list_devices(access_token,
+		CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5, &list, &list_count, &psn_log);
+	if(err != CHIAKI_ERR_SUCCESS || !list_count)
+		goto finish;
+	*devices = calloc(list_count, sizeof(**devices));
+	if(!*devices)
+	{
+		err = CHIAKI_ERR_MEMORY;
+		goto finish;
+	}
+	for(size_t i = 0; i < list_count; i++)
+	{
+		if(!list[i].remoteplay_enabled)
+			continue;
+		CKPSNDevice *device = &(*devices)[(*count)++];
+		memcpy(device->uid, list[i].device_uid, sizeof(device->uid));
+		memcpy(device->name, list[i].device_name, sizeof(list[i].device_name));
+	}
+finish:
+	chiaki_holepunch_free_device_list(&list);
+	return (int)err;
+}
+
+void ck_psn_free_devices(CKPSNDevice *devices)
+{
+	free(devices);
+}
+
+int ck_psn_connect(const char *access_token, const uint8_t uid[32], CKPSNConnection **result)
+{
+	*result = NULL;
+	CKPSNConnection *connection = calloc(1, sizeof(*connection));
+	if(!connection)
+		return CHIAKI_ERR_MEMORY;
+	connection->session = chiaki_holepunch_session_init(access_token, &psn_log);
+	if(!connection->session)
+	{
+		free(connection);
+		return CHIAKI_ERR_UNKNOWN;
+	}
+	ChiakiErrorCode err = chiaki_holepunch_session_create(connection->session);
+	if(err == CHIAKI_ERR_SUCCESS)
+		err = holepunch_session_create_offer(connection->session);
+	if(err == CHIAKI_ERR_SUCCESS)
+		err = chiaki_holepunch_session_start(connection->session, uid, CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5);
+	if(err == CHIAKI_ERR_SUCCESS)
+		err = chiaki_holepunch_session_punch_hole(connection->session, CHIAKI_HOLEPUNCH_PORT_TYPE_CTRL);
+	if(err == CHIAKI_ERR_SUCCESS)
+		*result = connection;
+	else
+		ck_psn_connection_destroy(connection);
+	return (int)err;
+}
+
+void ck_psn_connection_destroy(CKPSNConnection *connection)
+{
+	if(!connection)
+		return;
+	if(connection->session)
+		chiaki_holepunch_session_fini(connection->session);
+	free(connection);
+}
+
+CKSession *ck_session_create_psn(const CKSessionConfig *config, const CKSessionCallbacks *callbacks,
+	CKPSNConnection *connection, const uint8_t account_id[8])
 {
 	if(!config || !config->host || !callbacks)
 		return NULL;
@@ -634,7 +727,7 @@ CKSession *ck_session_create(const CKSessionConfig *config, const CKSessionCallb
 	chiaki_orientation_tracker_init(&s->orient);
 
 	uint32_t mask = CHIAKI_LOG_ALL;
-	if(!config->verbose_log)
+	if(!config->verbose_log || connection)
 		mask &= ~(CHIAKI_LOG_VERBOSE | CHIAKI_LOG_DEBUG);
 	chiaki_log_init(&s->log, mask, session_log_cb, s);
 
@@ -654,7 +747,12 @@ CKSession *ck_session_create(const CKSessionConfig *config, const CKSessionCallb
 	info.enable_dualsense = config->enable_dualsense;
 	info.audio_video_disabled = 0;
 	info.auto_regist = false;
-	info.holepunch_session = NULL;
+	if(connection)
+	{
+		memcpy(info.psn_account_id, account_id, sizeof(info.psn_account_id));
+		info.holepunch_session = connection->session;
+		connection->session = NULL;
+	}
 	info.rudp_sock = NULL;
 	info.packet_loss_max = config->packet_loss_max > 0 ? config->packet_loss_max : 0.05;
 	info.enable_idr_on_fec_failure = true;
@@ -696,6 +794,11 @@ CKSession *ck_session_create(const CKSessionConfig *config, const CKSessionCallb
 	return s;
 }
 
+CKSession *ck_session_create(const CKSessionConfig *config, const CKSessionCallbacks *callbacks)
+{
+	return ck_session_create_psn(config, callbacks, NULL, NULL);
+}
+
 int ck_session_start(CKSession *s)
 {
 	if(!s || s->started)
@@ -719,6 +822,8 @@ void ck_session_destroy(CKSession *s)
 	if(s->started)
 	{
 		chiaki_session_stop(&s->session);
+		if(s->session.holepunch_session)
+			chiaki_holepunch_main_thread_cancel(s->session.holepunch_session, true);
 		chiaki_session_join(&s->session);
 	}
 	if(s->initialized)

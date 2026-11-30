@@ -1,3 +1,4 @@
+import ChiakiKit
 import GameController
 import SwiftUI
 
@@ -12,13 +13,16 @@ struct ConsoleListView: View {
 	@State private var playing: Console?
 	/// Whether `playing` dials the console's remote address
 	@State private var playingRemote = false
+	@State private var psnConsole: Console?
+	@State private var playingPSN: PSNRemotePlay?
+	@State private var pendingPSNConsole: Console?
 	@State private var consoleSettings: Console?
 	@State private var waking: UUID?
 	@State private var selection: UUID?
 
 	/// The controller only drives the list when nothing is covering it
 	private var gamepadActive: Bool {
-		playing == nil && !showingAdd && !showingSettings && consoleSettings == nil
+		playing == nil && !showingAdd && !showingSettings && consoleSettings == nil && psnConsole == nil
 	}
 
 	var body: some View {
@@ -54,6 +58,11 @@ struct ConsoleListView: View {
 							.tint(.gray)
 					}
 					.contextMenu {
+						if console.ps5 && ck_psn_available() {
+							Button { psnConsole = console } label: {
+								Label("Play via PSN", systemImage: "globe")
+							}
+						}
 						Button { consoleSettings = console } label: {
 							Label("Console settings", systemImage: "slider.horizontal.3")
 						}
@@ -80,8 +89,20 @@ struct ConsoleListView: View {
 			}
 			.sheet(isPresented: $showingSettings) { SettingsView() }
 			.sheet(item: $consoleSettings) { console in ConsoleSettingsView(consoleID: console.id) }
+			.sheet(item: $psnConsole, onDismiss: {
+				guard let console = pendingPSNConsole else { return }
+				pendingPSNConsole = nil
+				playingRemote = false
+				playing = console
+			}) { console in
+				PSNRemoteDeviceView { remote in
+					playingPSN = remote
+					pendingPSNConsole = console
+					psnConsole = nil
+				}
+			}
 			.fullScreenCover(item: $playing) { console in
-				StreamView(console: console, remote: playingRemote)
+				StreamView(console: console, remote: playingRemote, psn: playingPSN)
 			}
 		}
 		.onAppear {
@@ -103,6 +124,7 @@ struct ConsoleListView: View {
 		.onChange(of: playing) { _, playing in
 			// Don't poll or sweep the network while streaming
 			if playing == nil {
+				playingPSN = nil
 				monitor.sync(with: store.consoles)
 				discovery.start()
 			} else {
@@ -130,6 +152,7 @@ struct ConsoleListView: View {
 	}
 
 	private func connect(_ console: Console) {
+		playingPSN = nil
 		playingRemote = monitor.usesRemote(console)
 		playing = console
 	}

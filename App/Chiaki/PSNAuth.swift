@@ -76,6 +76,15 @@ enum PSNAuth {
 
 	/// Exchanges the redirect code for a token, then returns the base64 account ID.
 	static func accountID(forCode code: String) async throws -> String {
+		try await signIn(code: code).accountID
+	}
+
+	struct SignIn {
+		let accountID: String
+		let accessToken: String
+	}
+
+	static func signIn(code: String) async throws -> SignIn {
 		var form = URLComponents()
 		form.queryItems = [
 			.init(name: "grant_type", value: "authorization_code"),
@@ -101,7 +110,7 @@ enum PSNAuth {
 		let userID: UInt64? =
 			if let s = info["user_id"] as? String { UInt64(s) } else { (info["user_id"] as? NSNumber)?.uint64Value }
 		guard let userID else { throw Failure.badResponse("no user ID") }
-		return encode(userID: userID)
+		return SignIn(accountID: encode(userID: userID), accessToken: accessToken)
 	}
 
 	/// The registration account ID is the numeric user ID as 8 little-endian bytes, base64 encoded.

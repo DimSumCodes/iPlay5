@@ -185,6 +185,23 @@ extern "C"
 
     typedef struct CKSession CKSession;
 
+    typedef struct CKPSNConnection CKPSNConnection;
+    typedef struct
+    {
+        char name[33];
+        uint8_t uid[32];
+    } CKPSNDevice;
+
+    bool ck_psn_available(void);
+    int ck_psn_list_devices(const char *access_token, CKPSNDevice **devices, size_t *count);
+    void ck_psn_free_devices(CKPSNDevice *devices);
+    /// Establishes the PS5 control connection. Call on a background queue.
+    int ck_psn_connect(const char *access_token, const uint8_t uid[32], CKPSNConnection **connection);
+    void ck_psn_connection_destroy(CKPSNConnection *connection);
+    /// Takes ownership of the control connection inside `connection` on initialization.
+    CKSession *ck_session_create_psn(const CKSessionConfig *config, const CKSessionCallbacks *callbacks,
+        CKPSNConnection *connection, const uint8_t account_id[8]);
+
     CKSession *ck_session_create(const CKSessionConfig *config, const CKSessionCallbacks *callbacks);
     int ck_session_start(CKSession *session);
     /// Asks the session to stop; CK_EVENT_QUIT follows.

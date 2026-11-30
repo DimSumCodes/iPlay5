@@ -6,6 +6,7 @@ struct StreamView: View {
 	/// Dial the console's remote address, chosen when the stream screen opened,
 	/// so reconnects stay on the same route
 	var remote = false
+	var psn: PSNRemotePlay? = nil
 
 	@Environment(SettingsStore.self) private var settingsStore
 	@Environment(ConsoleStore.self) private var consoleStore
@@ -359,7 +360,7 @@ struct StreamView: View {
 		}
 		let remote = remote
 		if remote { log.notice("Console isn't on the local network, using its remote address") }
-		let session = StreamSession(console: (storedConsole ?? console).dialing(remote: remote), settings: settings)
+		let session = StreamSession(console: (storedConsole ?? console).dialing(remote: remote), settings: settings, psn: psn)
 		if let orientation = interfaceOrientation {
 			session.input.interfaceOrientation = orientation
 		}

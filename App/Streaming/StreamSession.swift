@@ -178,7 +178,11 @@ final class StreamSession {
 		}
 	}
 
-	init(console: Console, settings: StreamSettings) {
+	private let psn: PSNRemotePlay?
+	@ObservationIgnored private var psnTask: Task<Void, Never>?
+
+	init(console: Console, settings: StreamSettings, psn: PSNRemotePlay? = nil) {
+		self.psn = psn
 		self.console = console
 		self.settings = settings
 		self.renderer = MetalRenderer()
@@ -203,6 +207,10 @@ final class StreamSession {
 	// MARK: - Lifecycle
 
 	func start() {
+		start(preparedPSN: nil)
+	}
+
+	private func start(preparedPSN: PSNRemotePlay.Connection?) {
 		guard handle == nil else { return }
 		// A reconnect that came due while the user is in another app waits for them to come back
 		if backgrounded {
@@ -221,6 +229,22 @@ final class StreamSession {
 		switch state {
 		case .reconnecting, .applyingSettings: break
 		default: state = .connecting
+		}
+		if let psn, preparedPSN == nil {
+			guard psnTask == nil else { return }
+			psnTask = Task { @MainActor [weak self] in
+				do {
+					let connection = try await psn.connect()
+					guard !Task.isCancelled, let self else { return }
+					self.psnTask = nil
+					self.start(preparedPSN: connection)
+				} catch {
+					guard !Task.isCancelled, let self else { return }
+					self.psnTask = nil
+					self.state = .ended(error: error.localizedDescription)
+				}
+			}
+			return
 		}
 		keyboardText = nil
 		lostFrames = 0
@@ -317,6 +341,12 @@ final class StreamSession {
 
 		let created: OpaquePointer? = console.host.withCString { host in
 			config.host = host
+			if let preparedPSN, let psn {
+				guard let id = Data(base64Encoded: psn.signIn.accountID), id.count == 8 else { return nil }
+				return id.withUnsafeBytes { bytes in
+					ck_session_create_psn(&config, &callbacks, preparedPSN.handle, bytes.bindMemory(to: UInt8.self).baseAddress)
+				}
+			}
 			return ck_session_create(&config, &callbacks)
 		}
 		guard let created else {
@@ -762,6 +792,8 @@ final class StreamSession {
 	/// With `waitForShutdown` false, chiaki stops on a background thread instead of blocking
 	/// the main thread until its threads finish. `start()` waits for that to complete.
 	private func teardown(waitForShutdown: Bool = true) {
+		psnTask?.cancel()
+		psnTask = nil
 		finishQualityReport()
 		statsTimer?.invalidate()
 		statsTimer = nil
@@ -787,7 +819,7 @@ final class StreamSession {
 			ref?.release()
 			return
 		}
-		if waitForShutdown {
+		if waitForShutdown && psn == nil {
 			// Stops and joins chiaki's threads: no callbacks after this
 			ck_session_destroy(handle)
 			decoder?.invalidate()

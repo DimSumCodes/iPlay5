@@ -8,6 +8,7 @@ import WebKit
 /// an app's web view unless the app owns the website's domain, so there's also
 /// a Safari route: sign in there, then paste the URL Sony redirects to.
 struct PSNSignInView: View {
+	var onRemoteSignIn: ((PSNAuth.SignIn) -> Void)? = nil
 	let onAccountID: (String) -> Void
 	@Environment(\.dismiss) private var dismiss
 	@Environment(\.openURL) private var openURL
@@ -115,8 +116,12 @@ struct PSNSignInView: View {
 		}
 		working = true
 		do {
-			let id = try await PSNAuth.accountID(forCode: code)
-			onAccountID(id)
+			let result = try await PSNAuth.signIn(code: code)
+			if let onRemoteSignIn {
+				onRemoteSignIn(result)
+			} else {
+				onAccountID(result.accountID)
+			}
 			dismiss()
 		} catch {
 			self.error = error.localizedDescription
