@@ -11,6 +11,8 @@ permissions:
 jobs:
   ipa:
     runs-on: xcode-27
+    env:
+      IPLAY5_PSN_TRANSPORT: "ON"
     steps:
       - uses: actions/checkout@v7
 

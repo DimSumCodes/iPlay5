@@ -22,6 +22,7 @@ runs:
       shell: bash
       env:
         SLICES: ios
+        IPLAY5_PSN_TRANSPORT: ${{ env.IPLAY5_PSN_TRANSPORT || 'OFF' }}
       run: |
         # Submodule pins (nested ones are pinned by their parent's commit),
         # the CMake wrapper, the build script and the toolchain.
@@ -29,6 +30,7 @@ runs:
           git ls-tree -r HEAD vendor ChiakiKit scripts/build-chiaki.sh
           xcodebuild -version
           echo "slices=$SLICES"
+          echo "psn=$IPLAY5_PSN_TRANSPORT"
         } | shasum -a 256 | cut -c1-16)
         echo "key=chiakikit-$inputs" >> "$GITHUB_OUTPUT"
 
@@ -47,6 +49,9 @@ runs:
         git -C vendor/mbedtls submodule update --init --depth 1 framework
         git -C vendor/chiaki-ng submodule update --init --depth 1 \
           third-party/nanopb third-party/gf-complete third-party/jerasure
+        if [ "${IPLAY5_PSN_TRANSPORT:-OFF}" = ON ]; then
+          git -C vendor/chiaki-ng submodule update --init --depth 1 third-party/curl
+        fi
 
     - name: Build ChiakiKit
       if: steps.restore.outputs.cache-hit != 'true'

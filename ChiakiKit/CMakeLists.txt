@@ -29,6 +29,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(ChiakiKit C)
 
+option(IPLAY5_PSN_TRANSPORT "Build chiaki-ng's PSN transport for iOS" OFF)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(BUILD_SHARED_LIBS OFF)
@@ -112,6 +113,16 @@ endforeach()
 
 # ------------------------------------------------------------------ chiaki lib
 set(L "${CHIAKI_LIB}/src")
+if(IPLAY5_PSN_TRANSPORT)
+	include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/PSNTransport.cmake")
+	set(PSN_SOURCES ${L}/remote/holepunch.c ${L}/aia.c)
+	set(CHIAKI_LIB_ENABLE_OPUS ON)
+	configure_file("${CHIAKI_DIR}/lib/config.h.in"
+		"${CHIAKI_LIB}/include/chiaki/config.h")
+else()
+	set(PSN_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/remote_stubs.c")
+endif()
+
 add_library(chiaki STATIC
 	${L}/common.c ${L}/sock.c ${L}/session.c ${L}/thread.c ${L}/base64.c
 	${L}/http.c ${L}/log.c ${L}/ctrl.c ${L}/rpcrypt.c ${L}/takion.c
@@ -125,13 +136,12 @@ add_library(chiaki STATIC
 	${L}/opusdecoder.c ${L}/opusencoder.c ${L}/orientation.c ${L}/bitstream.c
 	${L}/remote/rudp.c ${L}/remote/rudpsendbuffer.c
 	"${CMAKE_CURRENT_SOURCE_DIR}/generated/takion.pb.c"
-	"${CMAKE_CURRENT_SOURCE_DIR}/src/remote_stubs.c"
+	${PSN_SOURCES}
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ck_bridge.c")
 
 target_include_directories(chiaki
 	PUBLIC "${CHIAKI_LIB}/include" "${CMAKE_CURRENT_SOURCE_DIR}/include"
 	PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/generated" "${L}" "${CMAKE_BINARY_DIR}/opusinc"
-		"${CMAKE_CURRENT_SOURCE_DIR}/shim"
 		"${ROOT}/vendor/opus/include")
 target_compile_definitions(chiaki PUBLIC
 	CHIAKI_LIB_ENABLE_MBEDTLS
@@ -140,5 +150,14 @@ target_compile_definitions(chiaki PUBLIC
 target_compile_options(chiaki PRIVATE -Wall -Wno-unused-function -Wno-unused-variable
 	-include "${CMAKE_CURRENT_SOURCE_DIR}/shim/mbedtls_compat.h")
 target_link_libraries(chiaki PUBLIC mbedtls mbedx509 mbedcrypto opus nanopb jerasure)
+
+if(IPLAY5_PSN_TRANSPORT)
+	target_include_directories(chiaki PRIVATE
+		"${JSONC_PREFIX_INCLUDE_DIR}" "${json-c_BINARY_DIR}"
+		"${MINIUPNPC_PREFIX_INCLUDE_DIR}")
+	target_link_libraries(chiaki PRIVATE CURL::libcurl event_core_static json-c libminiupnpc-static)
+else()
+	target_include_directories(chiaki PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/shim")
+endif()
 
 add_custom_target(chiakikit_all ALL DEPENDS chiaki mbedtls mbedx509 mbedcrypto opus nanopb jerasure gf_complete)
