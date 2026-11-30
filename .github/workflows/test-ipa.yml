@@ -34,6 +34,7 @@ jobs:
 
       - name: Build unsigned IPA
         env:
+          SOURCE_REPOSITORY: ${{ github.repository }}
           SOURCE_REF: ${{ github.sha }}
           BUILD_NUMBER: ${{ github.run_number }}
         run: scripts/package-ipa.sh

@@ -13,6 +13,7 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     # Git ref that Settings › About › Source code links to. Release builds use their tag
     IPLAY5_SOURCE_REF: main
+    IPLAY5_SOURCE_REPOSITORY: reefbarman/iPlay5
 targets:
   iPlay5:
     type: application
@@ -22,6 +23,8 @@ targets:
     dependencies:
       - framework: Frameworks/ChiakiKit.xcframework
         embed: false
+      - sdk: Security.framework
+      - sdk: SystemConfiguration.framework
     # Signing team and bundle ID live in Config/Local.xcconfig (see Config/Signing.xcconfig)
     configFiles:
       Debug: Config/Signing.xcconfig
@@ -43,6 +46,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         IPlay5SourceRef: $(IPLAY5_SOURCE_REF)
+        IPlay5SourceRepository: $(IPLAY5_SOURCE_REPOSITORY)
         LSRequiresIPhoneOS: true
         # App Store Connect's export compliance answers (standard algorithms via Mbed TLS,
         # not distributed in France) need no documentation, so uploads skip the questions

@@ -17,7 +17,14 @@ enum AppInfo {
 
 	static var sourceURL: URL {
 		let ref = (info?["IPlay5SourceRef"] as? String).flatMap { $0.isEmpty || $0.hasPrefix("$(") ? nil : $0 } ?? "main"
-		return repository.appending(path: "tree/\(ref)")
+		let slug = info?["IPlay5SourceRepository"] as? String ?? ""
+		let parts = slug.split(separator: "/", omittingEmptySubsequences: false)
+		let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "._-"))
+		let validSlug = parts.count == 2 && parts.allSatisfy { part in
+			!part.isEmpty && part != "." && part != ".." && part.unicodeScalars.allSatisfy(allowed.contains)
+		}
+		let sourceRepository = validSlug ? URL(string: "https://github.com/")!.appending(path: slug) : repository
+		return sourceRepository.appending(path: "tree/\(ref)")
 	}
 }
 
