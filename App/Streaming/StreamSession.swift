@@ -402,7 +402,7 @@ final class StreamSession {
 		goingToSleep = false
 		resumeInForeground = false
 		startAfterShutdown = false
-		teardown()
+		teardown(waitForShutdown: psn == nil)
 		endBackgroundTask()
 		switch state {
 		case .ended, .consoleAsleep: break
@@ -819,7 +819,7 @@ final class StreamSession {
 			ref?.release()
 			return
 		}
-		if waitForShutdown && psn == nil {
+		if waitForShutdown {
 			// Stops and joins chiaki's threads: no callbacks after this
 			ck_session_destroy(handle)
 			decoder?.invalidate()

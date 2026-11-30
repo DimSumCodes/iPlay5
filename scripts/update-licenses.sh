@@ -21,7 +21,6 @@ copy() { # source, destination name
 	cp "$1" "$OUT/$2"
 }
 
-rm -rf "$OUT"
 mkdir -p "$OUT"
 
 copy LICENSE iPlay5.txt

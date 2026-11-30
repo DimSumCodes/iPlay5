@@ -28,7 +28,7 @@ The highlights are below. The [feature guides](docs/README.md) cover everything 
 - **A connection that looks after itself:** Auto bitrate learns what works for each console on each network, Optimise connection suggests settings in one tap, optional network smoothing rides out Wi-Fi stutter, and the stream reconnects after drops and quick app switches. [Connection](docs/connection.md)
 - **Microphone:** game and party chat through the phone's mic, with a mute button on the stream. [Audio](docs/audio.md)
 - **Easy setup:** finds your PS5 automatically, links with PSN sign-in, wakes it from rest mode, and lets each console have its own settings. [Consoles and setup](docs/consoles-and-setup.md)
-- **Play away from home:** give a console a remote address and iPlay5 uses it when the console isn't on your local network. No PSN internet play needed, but your router has to forward the Remote Play ports. [Consoles and setup](docs/consoles-and-setup.md#playing-away-from-home)
+- **Play away from home:** builds with PSN transport enabled can use **Play via PSN** on supported networks. You can also give a console a remote address and forward the Remote Play ports on your router. [Consoles and setup](docs/consoles-and-setup.md#playing-away-from-home)
 - **Made for the iPhone Duo:** streams on the inner screen, set up on the outer one, and folding pauses the stream. [iPhone Duo](docs/iphone-duo.md)
 - **Handy extras:** type into PS5 text boxes with the iPhone keyboard, battery and temperature in the stream menu, and screenshots saved to Files. [The stream screen](docs/stream-screen.md)
 
@@ -89,7 +89,7 @@ To build the same unsigned IPA the releases use, run `scripts/package-ipa.sh`, w
 
 | Path             | What                                                                                                                |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `ChiakiKit/`     | iOS CMake build of chiaki-ng's lib (mbedTLS, Opus, no PSN internet play), plus `ck_bridge`, a small C API for Swift |
+| `ChiakiKit/`     | iOS CMake build of chiaki-ng's lib (mbedTLS, Opus, optional PSN transport), plus `ck_bridge`, a small C API for Swift |
 | `App/Chiaki/`    | Console discovery (unicast subnet sweep, so no multicast entitlement), wake, registration and PSN sign-in           |
 | `App/Streaming/` | Session, VideoToolbox decoder, Metal renderer and shaders, audio, controller and touch input                        |
 | `App/Views/`     | SwiftUI screens                                                                                                     |

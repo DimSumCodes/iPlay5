@@ -74,16 +74,12 @@ enum PSNAuth {
 		return nil
 	}
 
-	/// Exchanges the redirect code for a token, then returns the base64 account ID.
-	static func accountID(forCode code: String) async throws -> String {
-		try await signIn(code: code).accountID
-	}
-
 	struct SignIn {
 		let accountID: String
 		let accessToken: String
 	}
 
+	/// Exchanges the redirect code and looks up the account ID used by Remote Play.
 	static func signIn(code: String) async throws -> SignIn {
 		var form = URLComponents()
 		form.queryItems = [

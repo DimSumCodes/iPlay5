@@ -1,3 +1,4 @@
+import ChiakiKit
 import SwiftUI
 
 /// Version, source link and licences. iPlay5 is AGPL-3.0, so every build links to
@@ -38,7 +39,11 @@ struct OpenSourceComponent: Identifiable {
 	let file: String
 	var id: String { name }
 
-	static let all: [OpenSourceComponent] = [
+	static var all: [OpenSourceComponent] {
+		standard + (ck_psn_available() ? psn : [])
+	}
+
+	private static let standard: [OpenSourceComponent] = [
 		.init(
 			name: "iPlay5", license: "AGPL-3.0-only",
 			notice: "Copyright reefbarman and iPlay5 contributors.",
@@ -71,6 +76,17 @@ struct OpenSourceComponent: Identifiable {
 			name: "GF-Complete", license: "BSD-3-Clause",
 			notice: "Copyright James S. Plank, Ethan L. Miller, Kevin M. Greenan, Benjamin A. Arnold, John A. Burnum, Adam W. Disney and Allen C. McBride. Included through chiaki-ng.",
 			url: URL(string: "https://github.com/streetpea/chiaki-ng/tree/main/third-party/gf-complete")!, file: "gf-complete"),
+	]
+
+	private static let psn: [OpenSourceComponent] = [
+		.init(name: "curl", license: "curl", notice: "Used for Play via PSN.",
+			url: URL(string: "https://curl.se/")!, file: "curl"),
+		.init(name: "json-c", license: "MIT", notice: "Used for Play via PSN.",
+			url: URL(string: "https://github.com/json-c/json-c")!, file: "json-c"),
+		.init(name: "libevent", license: "BSD-3-Clause", notice: "Used for Play via PSN.",
+			url: URL(string: "https://libevent.org/")!, file: "libevent"),
+		.init(name: "miniupnpc", license: "BSD-3-Clause", notice: "Used for Play via PSN.",
+			url: URL(string: "https://miniupnp.tuxfamily.org/")!, file: "miniupnpc"),
 	]
 }
 
